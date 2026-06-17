@@ -42,6 +42,10 @@ apsw==3.50.1.0
     #   shillelagh
 astroid==3.3.10
     # via pylint
+asyncssh==2.23.1
+    # via
+    #   -c requirements/base-constraint.txt
+    #   apache-superset
 attrs==25.3.0
     # via
     #   -c requirements/base-constraint.txt
@@ -62,12 +66,6 @@ backoff==2.2.1
     # via
     #   -c requirements/base-constraint.txt
     #   apache-superset
-backports-tarfile==1.2.0
-    # via jaraco-context
-bcrypt==4.3.0
-    # via
-    #   -c requirements/base-constraint.txt
-    #   paramiko
 beartype==0.22.5
     # via py-key-value-aio
 billiard==4.2.1
@@ -123,7 +121,6 @@ cffi==2.0.0
     # via
     #   -c requirements/base-constraint.txt
     #   cryptography
-    #   pynacl
 cfgv==3.4.0
     # via pre-commit
 charset-normalizer==3.4.2
@@ -182,8 +179,8 @@ cryptography==46.0.7
     # via
     #   -c requirements/base-constraint.txt
     #   apache-superset
+    #   asyncssh
     #   authlib
-    #   paramiko
     #   pyjwt
     #   pyopenssl
     #   secretstorage
@@ -193,10 +190,6 @@ cyclopts==4.2.4
     # via fastmcp
 db-dtypes==1.3.1
     # via pandas-gbq
-defusedxml==0.7.1
-    # via
-    #   -c requirements/base-constraint.txt
-    #   odfpy
 deprecated==1.2.18
     # via
     #   -c requirements/base-constraint.txt
@@ -432,9 +425,7 @@ idna==3.15
     #   trio
     #   url-normalize
 importlib-metadata==8.7.0
-    # via
-    #   keyring
-    #   opentelemetry-api
+    # via opentelemetry-api
 importlib-resources==6.5.2
     # via prophet
 iniconfig==2.0.0
@@ -586,10 +577,6 @@ numpy==1.26.4
     #   prophet
 oauthlib==3.2.2
     # via requests-oauthlib
-odfpy==1.4.1
-    # via
-    #   -c requirements/base-constraint.txt
-    #   pandas
 openapi-pydantic==0.5.1
     # via fastmcp
 openapi-schema-validator==0.6.3
@@ -601,7 +588,7 @@ openapi-spec-validator==0.7.1
 openpyxl==3.1.5
     # via
     #   -c requirements/base-constraint.txt
-    #   pandas
+    #   apache-superset
 opentelemetry-api==1.39.1
     # via fastmcp
 ordered-set==4.1.0
@@ -643,11 +630,6 @@ pandas-gbq==0.19.1
     # via apache-superset
 parameterized==0.9.0
     # via apache-superset
-paramiko==3.5.1
-    # via
-    #   -c requirements/base-constraint.txt
-    #   apache-superset
-    #   sshtunnel
 parsedatetime==2.6
     # via
     #   -c requirements/base-constraint.txt
@@ -776,10 +758,6 @@ pyjwt==2.12.0
     #   redis
 pylint==3.3.7
     # via apache-superset
-pynacl==1.6.2
-    # via
-    #   -c requirements/base-constraint.txt
-    #   paramiko
 pyopenssl==26.0.0
     # via
     #   -c requirements/base-constraint.txt
@@ -845,10 +823,6 @@ pytz==2025.2
     #   flask-babel
     #   pandas
     #   trino
-pyxlsb==1.0.10
-    # via
-    #   -c requirements/base-constraint.txt
-    #   pandas
 pyyaml==6.0.2
     # via
     #   -c requirements/base-constraint.txt
@@ -993,10 +967,6 @@ sqloxide==0.1.51
     # via apache-superset
 sse-starlette==3.0.2
     # via mcp
-sshtunnel==0.4.0
-    # via
-    #   -c requirements/base-constraint.txt
-    #   apache-superset
 starlette==0.49.1
     # via mcp
 statsd==4.0.1
@@ -1035,6 +1005,7 @@ typing-extensions==4.15.0
     #   anyio
     #   apache-superset
     #   apache-superset-core
+    #   asyncssh
     #   cattrs
     #   exceptiongroup
     #   limits
@@ -1132,15 +1103,10 @@ wtforms-json==0.3.5
     # via
     #   -c requirements/base-constraint.txt
     #   apache-superset
-xlrd==2.0.1
-    # via
-    #   -c requirements/base-constraint.txt
-    #   pandas
 xlsxwriter==3.2.9
     # via
     #   -c requirements/base-constraint.txt
     #   apache-superset
-    #   pandas
 zipp==3.23.0
     # via importlib-metadata
 zope-event==5.0

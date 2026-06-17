@@ -37,7 +37,6 @@ from urllib.parse import quote
 import numpy
 import pandas as pd
 import sqlalchemy as sqla
-import sshtunnel
 from flask import current_app as app, g, has_app_context
 from flask_appbuilder import Model
 from marshmallow.exceptions import ValidationError
@@ -467,8 +466,8 @@ class Database(CoreDatabase, AuditMixinNullable, ImportExportMixin):  # pylint: 
                 logger.info(
                     "[SSH] Successfully created tunnel w/ %s tunnel_timeout + %s "
                     "ssh_timeout at %s",
-                    sshtunnel.TUNNEL_TIMEOUT,
-                    sshtunnel.SSH_TIMEOUT,
+                    ssh_context.tunnel_timeout,
+                    ssh_context.ssh_timeout,
                     ssh_context.local_bind_address,
                 )
                 sqlalchemy_uri = ssh_manager_factory.instance.build_sqla_url(
