@@ -275,9 +275,7 @@ packaging==25.0
 pandas==2.1.4
     # via apache-superset (pyproject.toml)
 paramiko==3.5.1
-    # via
-    #   apache-superset (pyproject.toml)
-    #   sshtunnel
+    # via sshtunnel
 parsedatetime==2.6
     # via apache-superset (pyproject.toml)
 pgsanity==0.2.9
@@ -331,6 +329,8 @@ pyparsing==3.2.3
     # via apache-superset (pyproject.toml)
 pysocks==1.7.1
     # via urllib3
+python-calamine==0.7.0
+    # via apache-superset (pyproject.toml)
 python-dateutil==2.9.0.post0
     # via
     #   apache-superset (pyproject.toml)
