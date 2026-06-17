@@ -76,11 +76,15 @@ dependencies = [
     "packaging",
     # --------------------------
     # pandas and related (wanting pandas[performance] without numba as it's 100+MB and not needed)
-    "pandas[excel]>=2.1.4, <2.4",
+    # NOTE: pandas[excel] is not used because it pulls in pyxlsb (GPL-licensed).
+    # Instead, individual excel dependencies are declared explicitly.
+    "pandas>=2.1.4, <2.4",
+    "openpyxl>=3.1.0",
+    "python-calamine>=0.1.7",
+    "odfpy>=1.4.1",
     "bottleneck", # recommended performance dependency for pandas, see https://pandas.pydata.org/docs/getting_started/install.html#performance-dependencies-recommended
     # --------------------------
     "parsedatetime",
-    "paramiko>=3.4.0, <4.0", # 4.0 removed DSSKey, still referenced by sshtunnel
     "pgsanity",
     "Pillow>=11.0.0, <13",
     "polyline>=2.0.0, <3.0",
@@ -475,10 +479,6 @@ authorized_licenses = [
 # https://github.com/urschrei/pypolyline/blob/master/LICENSE.md
 polyline = "2"
 # --------------------------------------------------------------
-
-# TODO REMOVE THESE DEPS FROM CODEBASE
-paramiko = "3"  # GPL
-pyxlsb = "1"  # GPL
 
 [tool.uv.sources]
 apache-superset-core = { path = "./superset-core", editable = true }

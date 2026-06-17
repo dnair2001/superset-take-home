@@ -15,18 +15,21 @@
 # specific language governing permissions and limitations
 # under the License.
 
-import base64
-import binascii
 import logging
-import socket
-from io import StringIO
+import os
+import stat
+import subprocess
+import tempfile
 from typing import TYPE_CHECKING
 
-import paramiko
 import sshtunnel
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+    ssh as crypto_ssh,
+)
 from flask import Flask
-from paramiko import RSAKey
-from paramiko.pkey import UnknownKeyType
 
 from superset.commands.database.ssh_tunnel.exceptions import (
     SSHTunnelDatabasePortError,
@@ -36,16 +39,77 @@ from superset.databases.utils import make_url_safe
 from superset.utils.class_utils import load_class_from_name
 
 if TYPE_CHECKING:
+    from cryptography.hazmat.primitives.asymmetric.types import PublicKeyTypes
+
     from superset.databases.ssh_tunnel.models import SSHTunnel
 
 logger = logging.getLogger(__name__)
 
 
-def _parse_authorized_key(authorized_key: str) -> paramiko.PKey:
+def _serialize_public_key(key: "PublicKeyTypes") -> bytes:
+    """Serialize a public key to OpenSSH wire format for comparison."""
+    return key.public_bytes(Encoding.OpenSSH, PublicFormat.OpenSSH)
+
+
+def _scan_remote_host_keys(host: str, port: int, timeout: float) -> str:
+    """
+    Retrieve the remote SSH server's host key(s) using ``ssh-keyscan``.
+
+    :raises SSHTunnelHostKeyVerificationError: on connection/timeout failure.
+    """
+    try:
+        cmd = [  # noqa: S607
+            "ssh-keyscan",
+            "-p",
+            str(port),
+            "-T",
+            str(int(timeout)),
+            host,
+        ]
+        result = subprocess.run(  # noqa: S603
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout + 5,
+        )
+    except (subprocess.TimeoutExpired, OSError) as ex:
+        raise SSHTunnelHostKeyVerificationError(
+            message=f"Could not connect to the SSH server: {ex}"
+        ) from ex
+
+    if result.returncode != 0 or not result.stdout.strip():
+        raise SSHTunnelHostKeyVerificationError(
+            message="Could not retrieve the SSH server host key"
+        )
+    return result.stdout
+
+
+def _match_host_key(keyscan_output: str, expected_key: "PublicKeyTypes") -> bool:
+    """
+    Check whether any key in ``ssh-keyscan`` output matches the expected key.
+    """
+    expected_bytes = _serialize_public_key(expected_key)
+    for line in keyscan_output.strip().splitlines():
+        if line.startswith("#"):
+            continue
+        parts = line.split(None, 2)
+        if len(parts) < 3:
+            continue
+        remote_key_line = f"{parts[1]} {parts[2]}".encode()
+        try:
+            remote_key = crypto_ssh.load_ssh_public_key(remote_key_line)
+        except (ValueError, UnsupportedAlgorithm):
+            continue
+        if _serialize_public_key(remote_key) == expected_bytes:
+            return True
+    return False
+
+
+def _parse_authorized_key(authorized_key: str) -> "PublicKeyTypes":
     """
     Parse a host key in authorized-key form (``"<type> <base64>[ comment]"``) into a
-    :class:`paramiko.PKey`. The optional trailing comment field and surrounding
-    whitespace are ignored.
+    :class:`cryptography` public key object. The optional trailing comment field and
+    surrounding whitespace are ignored.
 
     :raises ValueError: if the value is empty or cannot be parsed as a host key.
     """
@@ -53,15 +117,10 @@ def _parse_authorized_key(authorized_key: str) -> paramiko.PKey:
     if len(fields) < 2:
         raise ValueError("Host key must be in 'ssh-<type> <base64>' form")
     key_type, key_b64 = fields[0], fields[1]
+    key_line = f"{key_type} {key_b64}".encode()
     try:
-        # validate=True so malformed characters raise instead of being silently
-        # dropped, which could otherwise pin an unintended key value.
-        key_bytes = base64.b64decode(key_b64, validate=True)
-    except (binascii.Error, ValueError) as ex:
-        raise ValueError("Host key base64 payload could not be decoded") from ex
-    try:
-        return paramiko.PKey.from_type_string(key_type, key_bytes)
-    except (paramiko.SSHException, UnknownKeyType) as ex:
+        return crypto_ssh.load_ssh_public_key(key_line)
+    except (ValueError, UnsupportedAlgorithm) as ex:
         raise ValueError(f"Host key could not be parsed: {ex}") from ex
 
 
@@ -85,26 +144,16 @@ class SSHManager:
             port=server.local_bind_port,
         )
 
-    def _verify_host_key(self, ssh_tunnel: "SSHTunnel") -> "paramiko.PKey | None":
+    def _verify_host_key(self, ssh_tunnel: "SSHTunnel") -> "PublicKeyTypes | None":
         """
         Opt-in defense-in-depth: verify the SSH server's host key before opening the
-        tunnel, to resist man-in-the-middle attacks (paramiko's ``Transport`` does no
-        known-hosts checking by default).
+        tunnel, to resist man-in-the-middle attacks.
 
-        Behavior:
+        Uses ``ssh-keyscan`` to retrieve the server's presented host key and compares
+        it against the expected key using the ``cryptography`` library.
 
-        - If the tunnel declares an expected ``server_host_key``, connect to the SSH
-          server, read the host key it presents, and compare. On mismatch (or if the
-          expected key cannot be parsed) raise
-          :class:`SSHTunnelHostKeyVerificationError`.
-        - If no expected key is set and ``SSH_TUNNEL_STRICT_HOST_KEY_CHECKING`` is
-          enabled, fail closed and raise.
-        - If no expected key is set and strict checking is disabled, do nothing,
-          preserving existing (unverified) behavior.
-
-        :returns: the parsed expected host key when one is configured (so the caller
-            can pin it on the tunnel's own connection), or ``None`` when no key is
-            configured.
+        :returns: the parsed expected host key when one is configured, or ``None``
+            when no key is configured.
         """
         expected_raw = ssh_tunnel.server_host_key
 
@@ -125,33 +174,13 @@ class SSHManager:
                 message=f"The configured expected server host key is invalid: {ex}"
             ) from ex
 
-        # Build the socket ourselves with an explicit timeout so the TCP connect
-        # phase is bounded too. ``paramiko.Transport((host, port))`` would connect
-        # synchronously with no timeout, leaving ``start_client(timeout=...)`` to
-        # govern only the SSH handshake; an unreachable host could then block for the
-        # full OS-level TCP timeout.
-        try:
-            sock = socket.create_connection(
-                (ssh_tunnel.server_address, ssh_tunnel.server_port),
-                timeout=sshtunnel.SSH_TIMEOUT,
-            )
-        except OSError as ex:
-            raise SSHTunnelHostKeyVerificationError(
-                message=f"Could not connect to the SSH server: {ex}"
-            ) from ex
+        keyscan_output = _scan_remote_host_keys(
+            ssh_tunnel.server_address,
+            ssh_tunnel.server_port,
+            sshtunnel.SSH_TIMEOUT,
+        )
 
-        transport = paramiko.Transport(sock)
-        try:
-            transport.start_client(timeout=sshtunnel.SSH_TIMEOUT)
-            remote_key = transport.get_remote_server_key()
-        except Exception as ex:  # noqa: BLE001
-            raise SSHTunnelHostKeyVerificationError(
-                message=f"Could not retrieve the SSH server host key: {ex}"
-            ) from ex
-        finally:
-            transport.close()
-
-        if remote_key != expected_key:
+        if not _match_host_key(keyscan_output, expected_key):
             logger.warning(
                 "SSH host key mismatch for %s:%s",
                 ssh_tunnel.server_address,
@@ -179,12 +208,10 @@ class SSHManager:
         if not port:
             raise SSHTunnelDatabasePortError()
 
-        # Opt-in host-key verification runs before the tunnel is opened. It returns
-        # the parsed expected key (or None) so we can also pin it on the tunnel's own
-        # connection below.
-        expected_host_key = self._verify_host_key(ssh_tunnel)
+        # Opt-in host-key verification runs before the tunnel is opened.
+        self._verify_host_key(ssh_tunnel)
 
-        params = {
+        params: dict = {
             "ssh_address_or_host": (ssh_tunnel.server_address, ssh_tunnel.server_port),
             "ssh_username": ssh_tunnel.username,
             "remote_bind_address": (url.host, port),
@@ -192,22 +219,19 @@ class SSHManager:
             "debug_level": logging.getLogger("flask_appbuilder").level,
         }
 
-        if expected_host_key is not None:
-            # Pin the expected key on the tunnel's own connection, so paramiko verifies
-            # the host that actually carries traffic on the same transport. The probe
-            # above and the tunnel open separate connections, so verifying only the
-            # probe would leave a TOCTOU gap (DNS re-resolution, selective
-            # interception); pinning here closes it.
-            params["ssh_host_key"] = expected_host_key
-
         if ssh_tunnel.password:
             params["ssh_password"] = ssh_tunnel.password
         elif ssh_tunnel.private_key:
-            private_key_file = StringIO(ssh_tunnel.private_key)
-            private_key = RSAKey.from_private_key(
-                private_key_file, ssh_tunnel.private_key_password
-            )
-            params["ssh_pkey"] = private_key
+            # Write private key to a secure temporary file for sshtunnel to load.
+            key_fd, key_path = tempfile.mkstemp(suffix=".pem", prefix="superset_ssh_")
+            try:
+                os.fchmod(key_fd, stat.S_IRUSR | stat.S_IWUSR)
+                os.write(key_fd, ssh_tunnel.private_key.encode())
+            finally:
+                os.close(key_fd)
+            params["ssh_pkey"] = key_path
+            if ssh_tunnel.private_key_password:
+                params["ssh_private_key_password"] = ssh_tunnel.private_key_password
 
         return sshtunnel.open_tunnel(**params)
 

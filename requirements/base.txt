@@ -252,11 +252,11 @@ numpy==1.26.4
     #   numexpr
     #   pandas
 odfpy==1.4.1
-    # via pandas
+    # via apache-superset (pyproject.toml)
 openapi-schema-validator==0.6.3
     # via -r requirements/base.in
 openpyxl==3.1.5
-    # via pandas
+    # via apache-superset (pyproject.toml)
 ordered-set==4.1.0
     # via flask-limiter
 outcome==1.3.0.post0
@@ -275,9 +275,7 @@ packaging==25.0
 pandas==2.1.4
     # via apache-superset (pyproject.toml)
 paramiko==3.5.1
-    # via
-    #   apache-superset (pyproject.toml)
-    #   sshtunnel
+    # via sshtunnel
 parsedatetime==2.6
     # via apache-superset (pyproject.toml)
 pgsanity==0.2.9
@@ -331,6 +329,8 @@ pyparsing==3.2.3
     # via apache-superset (pyproject.toml)
 pysocks==1.7.1
     # via urllib3
+python-calamine==0.7.0
+    # via apache-superset (pyproject.toml)
 python-dateutil==2.9.0.post0
     # via
     #   apache-superset (pyproject.toml)
@@ -347,8 +347,6 @@ pytz==2025.2
     #   croniter
     #   flask-babel
     #   pandas
-pyxlsb==1.0.10
-    # via pandas
 pyyaml==6.0.2
     # via
     #   apache-superset (pyproject.toml)
@@ -486,11 +484,7 @@ wtforms==3.2.2
     #   wtforms-json
 wtforms-json==0.3.5
     # via apache-superset (pyproject.toml)
-xlrd==2.0.1
-    # via pandas
 xlsxwriter==3.2.9
-    # via
-    #   apache-superset (pyproject.toml)
-    #   pandas
+    # via apache-superset (pyproject.toml)
 zstandard==0.23.0
     # via flask-compress
