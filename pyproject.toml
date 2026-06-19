@@ -76,11 +76,15 @@ dependencies = [
     "packaging",
     # --------------------------
     # pandas and related (wanting pandas[performance] without numba as it's 100+MB and not needed)
-    "pandas[excel]>=2.1.4, <2.4",
+    "pandas>=2.1.4, <2.4",
     "bottleneck", # recommended performance dependency for pandas, see https://pandas.pydata.org/docs/getting_started/install.html#performance-dependencies-recommended
+    # pandas excel dependencies listed individually to exclude GPL-licensed pyxlsb
+    "odfpy>=1.4.1",
+    "openpyxl>=3.0.7",
+    "python-calamine>=0.1.7",  # MIT-licensed replacement for pyxlsb
+    "xlrd>=2.0.1",
     # --------------------------
     "parsedatetime",
-    "paramiko>=3.4.0, <4.0", # 4.0 removed DSSKey, still referenced by sshtunnel
     "pgsanity",
     "Pillow>=11.0.0, <13",
     "polyline>=2.0.0, <3.0",
@@ -476,9 +480,8 @@ authorized_licenses = [
 polyline = "2"
 # --------------------------------------------------------------
 
-# TODO REMOVE THESE DEPS FROM CODEBASE
-paramiko = "3"  # GPL
-pyxlsb = "1"  # GPL
+# Transitive dependency of sshtunnel — no direct imports in the Superset codebase.
+paramiko = "3"  # LGPL-2.1, brought in by sshtunnel
 
 [tool.uv.sources]
 apache-superset-core = { path = "./superset-core", editable = true }
