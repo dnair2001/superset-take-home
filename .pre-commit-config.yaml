@@ -38,7 +38,7 @@ repos:
             types-croniter,
             types-PyYAML,
             types-setuptools,
-            types-paramiko,
+            types-spindlex,
             types-Markdown,
           ]
       - id: mypy

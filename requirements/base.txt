@@ -28,8 +28,7 @@ babel==2.17.0
     # via flask-babel
 backoff==2.2.1
     # via apache-superset (pyproject.toml)
-bcrypt==4.3.0
-    # via paramiko
+
 billiard==4.2.1
     # via celery
 blinker==1.9.0
@@ -57,7 +56,6 @@ certifi==2026.5.20
 cffi==2.0.0
     # via
     #   cryptography
-    #   pynacl
 charset-normalizer==3.4.2
     # via requests
 click==8.4.1
@@ -90,7 +88,6 @@ cryptography==46.0.7
     # via
     #   -r requirements/base.in
     #   apache-superset (pyproject.toml)
-    #   paramiko
     #   pyopenssl
 defusedxml==0.7.1
     # via odfpy
@@ -274,10 +271,8 @@ packaging==25.0
     #   shillelagh
 pandas==2.1.4
     # via apache-superset (pyproject.toml)
-paramiko==3.5.1
-    # via
-    #   apache-superset (pyproject.toml)
-    #   sshtunnel
+python-calamine==0.6.2
+    # via apache-superset (pyproject.toml)
 parsedatetime==2.6
     # via apache-superset (pyproject.toml)
 pgsanity==0.2.9
@@ -321,8 +316,7 @@ pyjwt==2.12.0
     #   flask-appbuilder
     #   flask-jwt-extended
     #   redis
-pynacl==1.6.2
-    # via paramiko
+
 pyopenssl==26.0.0
     # via
     #   -r requirements/base.in
@@ -347,8 +341,7 @@ pytz==2025.2
     #   croniter
     #   flask-babel
     #   pandas
-pyxlsb==1.0.10
-    # via pandas
+
 pyyaml==6.0.2
     # via
     #   apache-superset (pyproject.toml)
@@ -417,7 +410,7 @@ sqlglot==30.8.0
     # via
     #   apache-superset (pyproject.toml)
     #   apache-superset-core
-sshtunnel==0.4.0
+spindlex==0.6.11
     # via apache-superset (pyproject.toml)
 tabulate==0.10.0
     # via apache-superset (pyproject.toml)

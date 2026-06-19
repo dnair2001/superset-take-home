@@ -64,10 +64,7 @@ backoff==2.2.1
     #   apache-superset
 backports-tarfile==1.2.0
     # via jaraco-context
-bcrypt==4.3.0
-    # via
-    #   -c requirements/base-constraint.txt
-    #   paramiko
+
 beartype==0.22.5
     # via py-key-value-aio
 billiard==4.2.1
@@ -123,7 +120,6 @@ cffi==2.0.0
     # via
     #   -c requirements/base-constraint.txt
     #   cryptography
-    #   pynacl
 cfgv==3.4.0
     # via pre-commit
 charset-normalizer==3.4.2
@@ -183,7 +179,6 @@ cryptography==46.0.7
     #   -c requirements/base-constraint.txt
     #   apache-superset
     #   authlib
-    #   paramiko
     #   pyjwt
     #   pyopenssl
     #   secretstorage
@@ -643,11 +638,10 @@ pandas-gbq==0.19.1
     # via apache-superset
 parameterized==0.9.0
     # via apache-superset
-paramiko==3.5.1
+python-calamine==0.6.2
     # via
     #   -c requirements/base-constraint.txt
     #   apache-superset
-    #   sshtunnel
 parsedatetime==2.6
     # via
     #   -c requirements/base-constraint.txt
@@ -776,10 +770,7 @@ pyjwt==2.12.0
     #   redis
 pylint==3.3.7
     # via apache-superset
-pynacl==1.6.2
-    # via
-    #   -c requirements/base-constraint.txt
-    #   paramiko
+
 pyopenssl==26.0.0
     # via
     #   -c requirements/base-constraint.txt
@@ -845,10 +836,7 @@ pytz==2025.2
     #   flask-babel
     #   pandas
     #   trino
-pyxlsb==1.0.10
-    # via
-    #   -c requirements/base-constraint.txt
-    #   pandas
+
 pyyaml==6.0.2
     # via
     #   -c requirements/base-constraint.txt
@@ -993,7 +981,7 @@ sqloxide==0.1.51
     # via apache-superset
 sse-starlette==3.0.2
     # via mcp
-sshtunnel==0.4.0
+spindlex==0.6.11
     # via
     #   -c requirements/base-constraint.txt
     #   apache-superset

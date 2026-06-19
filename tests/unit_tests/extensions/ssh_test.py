@@ -16,9 +16,8 @@
 # under the License.
 from unittest.mock import Mock, patch
 
-import paramiko
 import pytest
-import sshtunnel
+from spindlex.crypto.pkey import PKey, RSAKey
 
 from superset.commands.database.ssh_tunnel.exceptions import (
     SSHTunnelHostKeyVerificationError,
@@ -40,8 +39,8 @@ def _make_manager(strict: bool = False) -> SSHManager:
     return SSHManager(app)
 
 
-def _authorized_key(key: paramiko.PKey) -> str:
-    """Render a paramiko key in authorized-key (``"<type> <base64>"``) form."""
+def _authorized_key(key: PKey) -> str:
+    """Render a key in authorized-key (``"<type> <base64>"``) form."""
     return f"{key.get_name()} {key.get_base64()}"
 
 
@@ -65,17 +64,17 @@ def test_ssh_tunnel_timeout_setting() -> None:
     }
     factory = SSHManagerFactory()
     factory.init_app(app)
-    assert sshtunnel.TUNNEL_TIMEOUT == 123.0
-    assert sshtunnel.SSH_TIMEOUT == 321.0
+    assert factory.instance.tunnel_timeout == 123.0
+    assert factory.instance.ssh_timeout == 321.0
 
 
 @patch("superset.extensions.ssh.socket.create_connection")
-@patch("superset.extensions.ssh.paramiko.Transport")
+@patch("superset.extensions.ssh.Transport")
 def test_verify_host_key_match(
     mock_transport_cls: Mock, mock_create_connection: Mock
 ) -> None:
     """The server presents the same key we expect: verification passes."""
-    server_key = paramiko.RSAKey.generate(2048)
+    server_key = RSAKey.generate(2048)
     manager = _make_manager(strict=False)
     tunnel = _ssh_tunnel(_authorized_key(server_key))
 
@@ -97,13 +96,13 @@ def test_verify_host_key_match(
 
 
 @patch("superset.extensions.ssh.socket.create_connection")
-@patch("superset.extensions.ssh.paramiko.Transport")
+@patch("superset.extensions.ssh.Transport")
 def test_verify_host_key_mismatch_raises(
     mock_transport_cls: Mock, mock_create_connection: Mock
 ) -> None:
     """The server presents a different key than expected: verification fails."""
-    expected_key = paramiko.RSAKey.generate(2048)
-    presented_key = paramiko.RSAKey.generate(2048)
+    expected_key = RSAKey.generate(2048)
+    presented_key = RSAKey.generate(2048)
     manager = _make_manager(strict=False)
     tunnel = _ssh_tunnel(_authorized_key(expected_key))
 
@@ -123,7 +122,7 @@ def test_verify_host_key_connect_failure_raises(
 ) -> None:
     """A bounded TCP connect failure surfaces as a host-key verification error."""
     manager = _make_manager(strict=False)
-    server_key = paramiko.RSAKey.generate(2048)
+    server_key = RSAKey.generate(2048)
     tunnel = _ssh_tunnel(_authorized_key(server_key))
 
     mock_create_connection.side_effect = OSError("connection refused")
@@ -132,7 +131,7 @@ def test_verify_host_key_connect_failure_raises(
         manager._verify_host_key(tunnel)
 
 
-@patch("superset.extensions.ssh.paramiko.Transport")
+@patch("superset.extensions.ssh.Transport")
 def test_verify_host_key_unset_non_strict_skips(mock_transport_cls: Mock) -> None:
     """Back-compat: no expected key + strict checking off => no verification at all."""
     manager = _make_manager(strict=False)
@@ -143,7 +142,7 @@ def test_verify_host_key_unset_non_strict_skips(mock_transport_cls: Mock) -> Non
     mock_transport_cls.assert_not_called()
 
 
-@patch("superset.extensions.ssh.paramiko.Transport")
+@patch("superset.extensions.ssh.Transport")
 def test_verify_host_key_unset_strict_raises(mock_transport_cls: Mock) -> None:
     """Fail-closed: no expected key + strict checking on => reject."""
     manager = _make_manager(strict=True)
@@ -156,13 +155,13 @@ def test_verify_host_key_unset_strict_raises(mock_transport_cls: Mock) -> None:
 
 
 @patch("superset.extensions.ssh.socket.create_connection")
-@patch("superset.extensions.ssh.paramiko.Transport")
+@patch("superset.extensions.ssh.Transport")
 def test_verify_host_key_match_ignores_comment_and_whitespace(
     mock_transport_cls: Mock,
     mock_create_connection: Mock,
 ) -> None:
     # The stored key may carry a trailing comment and extra whitespace.
-    server_key = paramiko.RSAKey.generate(2048)
+    server_key = RSAKey.generate(2048)
     manager = _make_manager(strict=False)
     stored = f"  {_authorized_key(server_key)} user@host  "
     tunnel = _ssh_tunnel(stored)
@@ -195,29 +194,29 @@ def test_verify_host_key_invalid_expected_raises() -> None:
 def test_verify_host_key_unknown_key_type_raises() -> None:
     """An unsupported key type is wrapped in the verification error, not leaked."""
     manager = _make_manager(strict=False)
-    server_key = paramiko.RSAKey.generate(2048)
+    server_key = RSAKey.generate(2048)
     tunnel = _ssh_tunnel(f"ssh-bogus {server_key.get_base64()}")
 
     with pytest.raises(SSHTunnelHostKeyVerificationError):
         manager._verify_host_key(tunnel)
 
 
-@patch("superset.extensions.ssh.sshtunnel.open_tunnel")
+@patch("superset.extensions.ssh.SSHTunnelForwarder")
 @patch("superset.extensions.ssh.socket.create_connection")
-@patch("superset.extensions.ssh.paramiko.Transport")
+@patch("superset.extensions.ssh.Transport")
 def test_create_tunnel_pins_verified_host_key(
     mock_transport_cls: Mock,
     mock_create_connection: Mock,
-    mock_open_tunnel: Mock,
+    mock_forwarder_cls: Mock,
 ) -> None:
     """A verified expected key is also pinned on the tunnel's own connection.
 
     When an expected host key is configured and verified, it is also pinned on the
-    tunnel's own connection (``ssh_host_key``) so paramiko verifies the host that
+    tunnel's own connection (``ssh_host_key``) so spindlex verifies the host that
     actually carries traffic on the same transport — closing the probe-vs-tunnel
     TOCTOU gap rather than trusting only the pre-flight probe.
     """
-    server_key = paramiko.RSAKey.generate(2048)
+    server_key = RSAKey.generate(2048)
     manager = _make_manager(strict=False)
     tunnel = _ssh_tunnel(_authorized_key(server_key))
     tunnel.username = "user"
@@ -228,12 +227,14 @@ def test_create_tunnel_pins_verified_host_key(
 
     manager.create_tunnel(tunnel, "postgresql://u:p@db:5432/ex")
 
-    _, kwargs = mock_open_tunnel.call_args
+    _, kwargs = mock_forwarder_cls.call_args
     assert kwargs["ssh_host_key"] == server_key
 
 
-@patch("superset.extensions.ssh.sshtunnel.open_tunnel")
-def test_create_tunnel_without_host_key_does_not_pin(mock_open_tunnel: Mock) -> None:
+@patch("superset.extensions.ssh.SSHTunnelForwarder")
+def test_create_tunnel_without_host_key_does_not_pin(
+    mock_forwarder_cls: Mock,
+) -> None:
     # No expected key configured (non-strict): nothing is pinned, preserving the
     # prior behavior.
     manager = _make_manager(strict=False)
@@ -244,7 +245,7 @@ def test_create_tunnel_without_host_key_does_not_pin(mock_open_tunnel: Mock) -> 
 
     manager.create_tunnel(tunnel, "postgresql://u:p@db:5432/ex")
 
-    _, kwargs = mock_open_tunnel.call_args
+    _, kwargs = mock_forwarder_cls.call_args
     assert "ssh_host_key" not in kwargs
 
 
@@ -252,7 +253,7 @@ def test_ssh_tunnel_schema_round_trips_server_host_key() -> None:
     """The schema accepts and preserves the public host key field."""
     from superset.databases.schemas import DatabaseSSHTunnel
 
-    server_key = paramiko.RSAKey.generate(2048)
+    server_key = RSAKey.generate(2048)
     authorized = _authorized_key(server_key)
     payload = {
         "server_address": "ssh.example.com",

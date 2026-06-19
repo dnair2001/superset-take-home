@@ -80,7 +80,7 @@ dependencies = [
     "bottleneck", # recommended performance dependency for pandas, see https://pandas.pydata.org/docs/getting_started/install.html#performance-dependencies-recommended
     # --------------------------
     "parsedatetime",
-    "paramiko>=3.4.0, <4.0", # 4.0 removed DSSKey, still referenced by sshtunnel
+    "spindlex>=0.6.0, <1.0",
     "pgsanity",
     "Pillow>=11.0.0, <13",
     "polyline>=2.0.0, <3.0",
@@ -96,7 +96,7 @@ dependencies = [
     "rison>=2.0.0, <3.0",
     "selenium>=4.44.0, <5.0",
     "shillelagh[gsheetsapi]>=1.4.4, <2.0",
-    "sshtunnel>=0.4.0, <0.5",
+    "python-calamine>=0.6.0, <1.0",
     "simplejson>=3.15.0",
     "slack_sdk>=3.19.0, <4",
     "sqlalchemy>=1.4, <2",
@@ -476,9 +476,7 @@ authorized_licenses = [
 polyline = "2"
 # --------------------------------------------------------------
 
-# TODO REMOVE THESE DEPS FROM CODEBASE
-paramiko = "3"  # GPL
-pyxlsb = "1"  # GPL
+
 
 [tool.uv.sources]
 apache-superset-core = { path = "./superset-core", editable = true }
